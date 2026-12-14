@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react'
  * project can hold a no-cookie-banner posture.
  *
  * `system` is the default and is stored as an *absent* key, so first run needs no
- * write and the pre-paint boot snippet (see `template/frontend/public/boot-guard.js`)
+ * write and the pre-paint boot snippet (see `examples/boot-guard.js`)
  * can treat absence as "follow the OS". That snippet applies the `dark` class before
  * the bundle loads, which is what prevents a flash of the wrong theme; this module
  * owns changes afterwards. **Keep the storage key and the absent-means-system
