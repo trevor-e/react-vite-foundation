@@ -126,7 +126,8 @@ In session mode `request<T>()`:
 - treats `401` as terminal: there is nothing to refresh, so it calls `onAuthFailure` and
   throws an `ApiRequestError` carrying the server's body, with its `detail` as the message
   ("Session expired. Please login again." when there is none) — a sign-in endpoint's `401`
-  is a refused password, not an expired session;
+  is a refused password, not an expired session. `onAuthFailure` gets the endpoint, so an
+  app can leave its sign-in endpoints to the form rather than redirect;
 - unwraps envelopes, returns `undefined` for `204`, and throws `ApiRequestError`
   otherwise, exactly as in JWT mode.
 
