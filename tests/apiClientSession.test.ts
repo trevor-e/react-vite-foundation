@@ -130,9 +130,67 @@ describe('createApiClient — session mode', () => {
       onAuthFailure,
     })
 
-    await expect(client.request('/api/x')).rejects.toThrow(/Session expired/)
+    const error = await client.request('/api/x').catch((err: unknown) => err)
+    expect(error).toBeInstanceOf(ApiRequestError)
+    expect(error).toMatchObject({
+      status: 401,
+      message: 'Unauthorized',
+      body: { status: 'error', detail: 'Unauthorized' },
+    })
     expect(onAuthFailure).toHaveBeenCalledOnce()
+    expect(onAuthFailure).toHaveBeenCalledWith('/api/x')
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps a refused sign-in's answer so callers can tell it from an expired session", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        { status: 'error', detail: 'No active account found with the given credentials.' },
+        { status: 401 }
+      )
+    )
+    const onAuthFailure = vi.fn()
+    const client = createApiClient({
+      baseUrl: 'https://api.test',
+      session: csrfStore('tok'),
+      onAuthFailure,
+    })
+
+    const error = await client
+      .request('/api/auth/login', { method: 'POST', body: '{}' })
+      .catch((err: unknown) => err)
+    expect(error).toBeInstanceOf(ApiRequestError)
+    expect(error).toMatchObject({
+      status: 401,
+      message: 'No active account found with the given credentials.',
+      body: { status: 'error', detail: 'No active account found with the given credentials.' },
+    })
+    expect(onAuthFailure).toHaveBeenCalledWith('/api/auth/login')
+  })
+
+  it('falls back to "Session expired" for a 401 without a JSON detail', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('Unauthorized', { status: 401 }))
+      .mockResolvedValueOnce(jsonResponse({ status: 'error' }, { status: 401 }))
+    const onAuthFailure = vi.fn()
+    const client = createApiClient({
+      baseUrl: 'https://api.test',
+      session: csrfStore('tok'),
+      onAuthFailure,
+    })
+
+    const plain = await client.request('/api/x').catch((err: unknown) => err)
+    expect(plain).toBeInstanceOf(ApiRequestError)
+    expect(plain).toMatchObject({ status: 401, message: 'Session expired. Please login again.' })
+    expect((plain as ApiRequestError).body).toBeUndefined()
+
+    const bare = await client.request('/api/x').catch((err: unknown) => err)
+    expect(bare).toMatchObject({
+      status: 401,
+      message: 'Session expired. Please login again.',
+      body: { status: 'error' },
+    })
+    expect(onAuthFailure).toHaveBeenCalledTimes(2)
   })
 
   it('bootstraps once for concurrent mutations', async () => {

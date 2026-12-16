@@ -124,7 +124,9 @@ In session mode `request<T>()`:
   it on login/logout/password change, so a long-lived page can hold a stale one. A `403`
   that isn't a CSRF failure is passed straight through;
 - treats `401` as terminal: there is nothing to refresh, so it calls `onAuthFailure` and
-  throws;
+  throws an `ApiRequestError` carrying the server's body, with its `detail` as the message
+  ("Session expired. Please login again." when there is none) — a sign-in endpoint's `401`
+  is a refused password, not an expired session;
 - unwraps envelopes, returns `undefined` for `204`, and throws `ApiRequestError`
   otherwise, exactly as in JWT mode.
 
