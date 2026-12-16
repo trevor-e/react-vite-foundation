@@ -63,7 +63,7 @@ export interface ApiClient {
    * Session mode: sends cookies, adds `X-CSRFToken` to unsafe methods, and re-bootstraps
    * once on a CSRF rejection (the token rotates whenever the session does). A `401` means
    * the cookie is gone or expired — there is nothing to refresh, so `onAuthFailure` fires
-   * immediately. */
+   * immediately. The thrown `ApiRequestError` keeps the server's body and `detail`. */
   request<T>(endpoint: string, init?: RequestInit): Promise<T>
 }
 
@@ -213,23 +213,7 @@ function createTransport(options: ApiClientOptions, check: () => void): ApiClien
 
   async function unwrap<T>(response: Response): Promise<T> {
     if (!response.ok) {
-      // Surface the backend's error envelope: `detail` becomes the message (so UIs
-      // can show "target is out of range" instead of "Bad Request") and the parsed
-      // body rides along for structured error payloads (e.g. a 409's missed events).
-      let body: unknown
-      try {
-        body = await response.json()
-      } catch {
-        // not JSON — fall through to the generic message
-      }
-      const detail = (body as { detail?: unknown } | undefined)?.detail
-      throw new ApiRequestError(
-        typeof detail === 'string' && detail
-          ? detail
-          : `API request failed: ${response.statusText}`,
-        response.status,
-        body,
-      )
+      throw await errorFrom(response, `API request failed: ${response.statusText}`)
     }
 
     // 204 No Content (e.g. a successful DELETE) has no body to parse.
@@ -307,7 +291,9 @@ function createTransport(options: ApiClientOptions, check: () => void): ApiClien
     check()
     if (response.status === 401) {
       options.onAuthFailure?.(endpoint)
-      throw new ApiRequestError('Session expired. Please login again.', 401)
+      // Keep the server's answer: a sign-in endpoint's 401 is a refused password or
+      // code, not an expired session, and callers tell the two apart by the body.
+      throw await errorFrom(response, 'Session expired. Please login again.')
     }
 
     const result = await unwrap<T>(response)
@@ -316,4 +302,23 @@ function createTransport(options: ApiClientOptions, check: () => void): ApiClien
   }
 
   return { request: session ? sessionRequest : jwtRequest }
+}
+
+/** An error response as an `ApiRequestError`. The backend's error envelope surfaces:
+ * `detail` becomes the message (so UIs can show "target is out of range" instead of
+ * "Bad Request") and the parsed body rides along for structured error payloads (e.g. a
+ * 409's missed events). A body that isn't JSON leaves `fallback` as the message. */
+async function errorFrom(response: Response, fallback: string): Promise<ApiRequestError> {
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    // not JSON — fall through to the fallback message
+  }
+  const detail = (body as { detail?: unknown } | undefined)?.detail
+  return new ApiRequestError(
+    typeof detail === 'string' && detail ? detail : fallback,
+    response.status,
+    body,
+  )
 }
