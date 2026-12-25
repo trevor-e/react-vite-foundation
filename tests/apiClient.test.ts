@@ -69,6 +69,20 @@ describe('createApiClient', () => {
     expect((init.headers as Record<string, string>)['Authorization']).toBeUndefined()
   })
 
+  it('sends Content-Type only when the request has a body', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse({ status: 'success', data: null }))
+    const client = createApiClient({
+      baseUrl: 'https://api.test',
+      tokenStorage: createMemoryTokenStorage(),
+    })
+
+    await client.request('/api/x')
+    await client.request('/api/x', { method: 'POST', body: '{}' })
+
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({})
+    expect(fetchMock.mock.calls[1][1].headers).toEqual({ 'Content-Type': 'application/json' })
+  })
+
   it('throws ApiRequestError (with status) on a non-ok, non-401 response', async () => {
     fetchMock.mockResolvedValueOnce(new Response('nope', { status: 500, statusText: 'Internal Server Error' }))
     const client = createApiClient({ baseUrl: 'https://api.test', tokenStorage: createMemoryTokenStorage() })

@@ -70,6 +70,7 @@ export async function getWidget(id: string) {
 
 `request<T>()`:
 - attaches `Authorization: Bearer <token>` whenever a token is present;
+- sends `Content-Type: application/json` only when the request has a body;
 - on a `401` with a refresh token available, calls `POST {refreshEndpoint}` (default
   `/api/auth/refresh`) once and retries the original request once with the new token;
 - refreshes are single-flight: concurrent `401`s in one tab share a single refresh call,
@@ -128,8 +129,8 @@ In session mode `request<T>()`:
   ("Session expired. Please login again." when there is none) — a sign-in endpoint's `401`
   is a refused password, not an expired session. `onAuthFailure` gets the endpoint, so an
   app can leave its sign-in endpoints to the form rather than redirect;
-- unwraps envelopes, returns `undefined` for `204`, and throws `ApiRequestError`
-  otherwise, exactly as in JWT mode.
+- sets `Content-Type`, unwraps envelopes, returns `undefined` for `204`, and throws
+  `ApiRequestError` otherwise, exactly as in JWT mode.
 
 Your auth service stores the `csrf_token` each auth response returns, and sets/clears the
 session hint — the non-secret "probably signed in" flag route guards and the prerender

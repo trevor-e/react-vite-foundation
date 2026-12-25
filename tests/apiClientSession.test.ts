@@ -65,6 +65,64 @@ describe('createApiClient — session mode', () => {
     expect(headersOf(fetchMock.mock.calls[0])['X-CSRFToken']).toBe('tok')
   })
 
+  it('adds no headers to a read, so it needs no CORS preflight', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'success', data: null }))
+    const client = createApiClient({ baseUrl: 'https://api.test', session: csrfStore('tok') })
+
+    await client.request('/api/x')
+
+    expect(headersOf(fetchMock.mock.calls[0])).toEqual({})
+    expect((fetchMock.mock.calls[0][1] as RequestInit).credentials).toBe('include')
+  })
+
+  it('adds no headers to the CSRF token request, and sends cookies with it', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ status: 'success', data: { csrf_token: 'fresh' } }))
+      .mockResolvedValueOnce(jsonResponse({ status: 'success', data: null }))
+    const client = createApiClient({ baseUrl: 'https://api.test', session: csrfStore() })
+
+    await client.request('/api/x', { method: 'POST', body: '{}' })
+
+    expect(fetchMock.mock.calls[0]).toEqual([
+      'https://api.test/api/auth/csrf',
+      { credentials: 'include' },
+    ])
+  })
+
+  it('labels a write that has a body as JSON', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'success', data: null }))
+    const client = createApiClient({ baseUrl: 'https://api.test', session: csrfStore('tok') })
+
+    await client.request('/api/x', { method: 'POST', body: '{"a":1}' })
+
+    expect(headersOf(fetchMock.mock.calls[0])).toEqual({
+      'Content-Type': 'application/json',
+      'X-CSRFToken': 'tok',
+    })
+  })
+
+  it('sends a write without a body with its CSRF token and no Content-Type', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    const client = createApiClient({ baseUrl: 'https://api.test', session: csrfStore('tok') })
+
+    await client.request('/api/x', { method: 'DELETE' })
+
+    expect(headersOf(fetchMock.mock.calls[0])).toEqual({ 'X-CSRFToken': 'tok' })
+    expect((fetchMock.mock.calls[0][1] as RequestInit).credentials).toBe('include')
+  })
+
+  it("keeps a caller's own Content-Type, with or without a body", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse({ status: 'success', data: null }))
+    const client = createApiClient({ baseUrl: 'https://api.test', session: csrfStore('tok') })
+    const headers = { 'Content-Type': 'text/csv' }
+
+    await client.request('/api/x', { method: 'POST', body: 'a,b', headers })
+    await client.request('/api/x', { headers })
+
+    expect(headersOf(fetchMock.mock.calls[0])['Content-Type']).toBe('text/csv')
+    expect(headersOf(fetchMock.mock.calls[1])['Content-Type']).toBe('text/csv')
+  })
+
   it('bootstraps a token before the first mutation when it has none', async () => {
     const store = csrfStore()
     fetchMock

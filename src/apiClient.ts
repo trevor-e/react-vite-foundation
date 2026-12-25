@@ -169,10 +169,7 @@ function createTransport(options: ApiClientOptions, check: () => void): ApiClien
   async function performCsrfBootstrap(): Promise<void> {
     const auth = session as SessionAuthOptions
     const endpoint = auth.csrfEndpoint ?? '/api/auth/csrf'
-    const response = await fetch(`${getBaseUrl()}${endpoint}`, {
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-    })
+    const response = await fetch(`${getBaseUrl()}${endpoint}`, { credentials: 'include' })
     if (!response.ok) {
       throw new ApiRequestError('Failed to obtain a CSRF token', response.status)
     }
@@ -198,7 +195,12 @@ function createTransport(options: ApiClientOptions, check: () => void): ApiClien
     init: RequestInit | undefined,
     credential: { authorization?: string | null; csrfToken?: string | null }
   ): Record<string, string> {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    const headers: Record<string, string> = {}
+    // On a request without a body this header would describe nothing, and on a
+    // cross-origin read it costs a CORS preflight.
+    if (init?.body != null) {
+      headers['Content-Type'] = 'application/json'
+    }
     if (init?.headers) {
       Object.assign(headers, init.headers as Record<string, string>)
     }
