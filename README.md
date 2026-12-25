@@ -235,18 +235,13 @@ default key.
 
 ### 6. Auth-page UI (`/auth-ui`)
 
-Opt-in, brand-free auth UI on Radix Themes — the only UI subpath (see the "does NOT
+Opt-in password field on Radix Themes — the only UI subpath (see the "does NOT
 cover" note below for why it's the exception). Requires the optional peers
 `@radix-ui/themes` and `@radix-ui/react-icons`; consumers that never import the
 subpath don't need them.
 
 ```tsx
-import { AuthLayout, PasswordField } from 'react-vite-foundation/auth-ui'
-
-// Bind your brand once in a thin app-side wrapper:
-<AuthLayout wordmark={<Link to="/">myapp.com</Link>} tagline="Your tagline.">
-  {/* your login/register card content */}
-</AuthLayout>
+import { PasswordField } from 'react-vite-foundation/auth-ui'
 
 // Password input with show/hide toggle + hint/error line, accessible-name-safe:
 <PasswordField label="Password" name="new-password" autoComplete="new-password"

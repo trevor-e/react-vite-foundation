@@ -61,13 +61,8 @@ function makeWorld(pageSize = 100) {
   const server: Item[] = []
   const applied: string[] = []
   let cursor = 0
-  let inFlight = 0
-  let maxInFlight = 0
   const fetchAfter = vi.fn(async (after: number) => {
-    inFlight += 1
-    maxInFlight = Math.max(maxInFlight, inFlight)
     await Promise.resolve()
-    inFlight -= 1
     return server.filter((e) => e.seq > after).slice(0, pageSize)
   })
   return {
@@ -84,7 +79,6 @@ function makeWorld(pageSize = 100) {
     push: (v: string) => {
       server.push({ seq: server.length + 1, v })
     },
-    maxInFlight: () => maxInFlight,
   }
 }
 
