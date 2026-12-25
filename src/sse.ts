@@ -13,7 +13,6 @@
  */
 
 export interface SseFrame {
-  id?: string
   event?: string
   data: string
 }
@@ -64,8 +63,6 @@ export async function readEventStream(
       buffer = buffer.slice(newline + 1)
       if (line === '') {
         dispatch()
-      } else if (line.startsWith('id:')) {
-        frame.id = line.slice(3).trimStart()
       } else if (line.startsWith('event:')) {
         frame.event = line.slice(6).trimStart()
       } else if (line.startsWith('data:')) {

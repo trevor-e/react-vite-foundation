@@ -25,9 +25,6 @@ function install({ prefersDark = false, storageWorks = true } = {}) {
           setItem: () => {
             throw new Error('storage blocked')
           },
-          removeItem: () => {
-            throw new Error('storage blocked')
-          },
         },
   )
   const classes = new Set<string>()
@@ -35,17 +32,10 @@ function install({ prefersDark = false, storageWorks = true } = {}) {
     documentElement: {
       classList: {
         toggle: (name: string, on: boolean) => (on ? classes.add(name) : classes.delete(name)),
-        add: (name: string) => classes.add(name),
       },
     },
   })
-  vi.stubGlobal('window', {
-    matchMedia: () => ({
-      matches: prefersDark,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }),
-  })
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: prefersDark }) })
   return { store, classes }
 }
 
